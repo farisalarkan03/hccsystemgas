@@ -5,7 +5,7 @@
  */
 
 const CONFIG = {
-  SPREADSHEET_ID: 'ISI_DENGAN_ID_SPREADSHEET_UTAMA', 
+  SPREADSHEET_ID: '1xijbXmuKD6oc-jK7u6fY6ZdnpBLdFQ_YhZBwYH0RO5w',
   SECRET_KEY: 'GANTI_DENGAN_RANDOM_STRING_UNTUK_HMAC', // Untuk hashing password dan generate QR
 };
 
@@ -23,7 +23,7 @@ function doGet(e) {
       // Sisi Admin: Render shell UI (Login / Dashboard)
       // Pengecekan token akan dilakukan oleh JS di sisi client setelah halaman dimuat
       return renderHTML('AdminApp', 'Admin Dashboard - HCC');
-      
+
     } else if (page === 'event' && slug) {
       // Sisi Customer: Landing Page Event
       let template = HtmlService.createTemplateFromFile('PublicLanding');
@@ -31,11 +31,11 @@ function doGet(e) {
       return template.evaluate()
         .setTitle('Registrasi Event - HCC')
         .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-        
+
     } else if (page === 'qrchecker') {
-       // Sisi Admin: Halaman khusus check-in hari H
-       return renderHTML('QRChecker', 'QR Scanner - HCC');
-       
+      // Sisi Admin: Halaman khusus check-in hari H
+      return renderHTML('QRChecker', 'QR Scanner - HCC');
+
     } else {
       // Halaman Default / 404
       return ContentService.createTextOutput("Halaman tidak ditemukan atau link tidak valid.");
@@ -74,27 +74,27 @@ function loginAdmin(email, passwordPlain) {
     const db = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
     const adminSheet = db.getSheetByName('Admins');
     const data = adminSheet.getDataRange().getValues();
-    
+
     // Mulai dari i=1 untuk skip header
     for (let i = 1; i < data.length; i++) {
       let [adminID, nama, emailDb, hashDb, role, status] = data[i];
-      
+
       if (emailDb === email && hashDb === passwordHash) {
         if (status !== 'Aktif') {
           return { success: false, message: 'Akun Anda sedang dinonaktifkan.' };
         }
-        
+
         // Generate Token Session
         const sessionToken = Utilities.getUuid();
         const cache = CacheService.getScriptCache();
-        
+
         // Simpan token di cache selama 6 jam (21600 detik)
         const sessionData = { id: adminID, role: role, nama: nama };
         cache.put('HCC_SESSION_' + sessionToken, JSON.stringify(sessionData), 21600);
-        
+
         // Update timestamp LastLogin
         adminSheet.getRange(i + 1, 7).setValue(new Date());
-        
+
         return { success: true, token: sessionToken, user: sessionData };
       }
     }
@@ -122,17 +122,17 @@ function validateAdminSession(token) {
 // Contoh implementasi LockService untuk registrasi publik
 function submitRegistrationData(eventSlug, formData) {
   const lock = LockService.getScriptLock();
-  
+
   try {
     // Tunggu maksimal 10 detik agar proses submit sebelumnya selesai
     if (!lock.tryLock(10000)) {
       return { success: false, message: 'Sistem sedang sibuk memproses pendaftar lain. Silakan coba beberapa detik lagi.' };
     }
-    
+
     // TODO: 1. Validasi Kuota
     // TODO: 2. Simpan Bukti Transfer ke Drive
     // TODO: 3. Tulis data ke Sheet Event
-    
+
     return { success: true, message: 'Pendaftaran berhasil.' };
   } catch (e) {
     logSystem('submitRegistrationData', e.message, 'ERROR');
@@ -146,7 +146,7 @@ function submitRegistrationData(eventSlug, formData) {
 // Fungsi hashing (SHA-256) untuk password dan HMAC
 function computeHash(text) {
   const rawHash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text + CONFIG.SECRET_KEY);
-  return rawHash.map(function(byte) {
+  return rawHash.map(function (byte) {
     const v = (byte < 0) ? 256 + byte : byte;
     return ("0" + v.toString(16)).slice(-2);
   }).join("");
