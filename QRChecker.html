@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Scanner Check-In - Happy Couple Class</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <!-- Library QR Code Scanner (jsQR) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
+    .spinner {
+      border-top-color: #3b82f6;
+      -webkit-animation: spin 1s linear infinite;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900 border-b border-slate-800 py-4 px-6 flex justify-between items-center">
+    <div class="flex items-center gap-2 text-blue-400 font-bold text-lg">
+      <i class="ph-fill ph-qr-code text-2xl"></i>
+      <span>HCC Check-In Scanner</span>
+    </div>
+    <div id="scanner-status" class="text-xs px-3 py-1 bg-slate-800 text-slate-300 rounded-full font-medium">Siap Memindai</div>
+  </header>
+
+  <main class="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col justify-center">
+    
+    <!-- Scanner Card -->
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl shadow-xl overflow-hidden mb-6 relative">
+      <div class="p-4 bg-slate-900/50 border-b border-slate-700 flex justify-between items-center">
+        <h2 class="text-sm font-semibold text-slate-200">Kamera Scanner</h2>
+        <button onclick="toggleCamera()" id="btn-toggle-cam" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg font-medium transition-colors">Aktifkan Kamera</button>
+      </div>
+
+      <div class="relative bg-black aspect-[4/3] flex items-center justify-center overflow-hidden">
+        <video id="video-element" class="w-full h-full object-cover hidden" playsinline></video>
+        <canvas id="canvas-element" class="hidden"></canvas>
+        
+        <!-- Placeholder ketika kamera mati -->
+        <div id="cam-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-400">
+          <i class="ph ph-camera-slash text-5xl mb-2"></i>
+          <p class="text-sm">Kamera tidak aktif. Klik tombol di atas untuk mulai memindai QR code tiket.</p>
+        </div>
+
+        <!-- Scan line animation overlay -->
+        <div id="scan-overlay" class="absolute inset-0 border-2 border-blue-500/30 m-8 rounded-xl pointer-events-none hidden">
+          <div class="absolute inset-x-0 h-0.5 bg-blue-500 shadow-[0_0_12px_#3b82f6] animate-pulse"></div>
+        </div>
+      </div>
+      
+      <!-- Fallback Input Manual -->
+      <div class="p-4 bg-slate-900 border-t border-slate-700">
+        <label class="block text-xs font-medium text-slate-400 mb-1">Atau Masukkan Token QR Manual:</label>
+        <div class="flex gap-2">
+          <input type="text" id="manual-token" placeholder="wedding-class::abc123xyz" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-2 focus:ring-blue-500 outline-none">
+          <button onclick="handleManualCheckIn()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Proses</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hasil Scan / Status Card -->
+    <div id="result-card" class="hidden rounded-2xl p-6 border transition-all">
+      <div class="flex items-center gap-3 mb-4">
+        <div id="result-icon-bg" class="w-12 h-12 rounded-full flex items-center justify-center text-2xl shrink-0">
+          <i id="result-icon" class="ph"></i>
+        </div>
+        <div>
+          <h3 id="result-title" class="font-bold text-lg">Judul Hasil</h3>
+          <p id="result-subtitle" class="text-xs text-slate-400">Keterangan status</p>
+        </div>
+      </div>
+
+      <div id="result-details" class="bg-slate-900/60 rounded-xl p-4 text-sm space-y-2 mb-4 border border-slate-700/50 hidden">
+        <!-- Rincian data pendaftar inject via JS -->
+      </div>
+
+      <button onclick="resetScanner()" class="w-full py-2.5 bg-slate-700 hover:bg-slate-600 text-white font-medium rounded-xl text-sm transition-colors">Scan Tiket Berikutnya</button>
+    </div>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. MOCK GOOGLE.SCRIPT.RUN (UNTUK PREVIEW)
+    // ==========================================
+    if (typeof google === 'undefined') {
+      window.google = {
+        script: {
+          run: {
+            withSuccessHandler: function(callback) { this.successCb = callback; return this; },
+            withFailureHandler: function(callback) { this.failureCb = callback; return this; },
+            
+            processCheckIn: function(token, qr) {
+              const self = this;
+              setTimeout(() => {
+                if (qr.includes('used')) {
+                  self.successCb({ success: false, isUsed: true, message: 'TIKET SUDAH DIGUNAKAN!', waktu: '10:15 WIB' });
+                } else if (qr.includes('invalid')) {
+                  self.successCb({ success: false, message: 'QR Code tidak terdaftar di database.' });
+                } else {
+                  self.successCb({ 
+                    success: true, 
+                    message: 'Check-In Berhasil!', 
+                    data: {
+                      'TicketType': 'VIP (Offline)',
+                      'Nama Suami': 'Budi Santoso',
+                      'Nama Istri': 'Siti Rahma',
+                      'No WhatsApp': '08123456789'
+                    }
+                  });
+                }
+              }, 600);
+            }
+          }
+        }
+      };
+    }
+
+    // ==========================================
+    // 2. STATE KAMERA & SCANNER
+    // ==========================================
+    let videoStream = null;
+    let isScanning = false;
+    let scanCooldown = false;
+    const tokenAdmin = localStorage.getItem('hcc_token') || 'mock-token';
+
+    const video = document.getElementById('video-element');
+    const canvas = document.getElementById('canvas-element');
+    const canvasCtx = canvas.getContext('2d');
+
+    async function toggleCamera() {
+      if (isScanning) {
+        stopCamera();
+      } else {
+        await startCamera();
+      }
+    }
+
+    async function startCamera() {
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = videoStream;
+        video.classList.remove('hidden');
+        document.getElementById('cam-placeholder').classList.add('hidden');
+        document.getElementById('scan-overlay').classList.remove('hidden');
+        document.getElementById('btn-toggle-cam').textContent = 'Matikan Kamera';
+        document.getElementById('btn-toggle-cam').className = 'text-xs bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg font-medium transition-colors';
+        document.getElementById('scanner-status').textContent = 'Memindai...';
+        document.getElementById('scanner-status').className = 'text-xs px-3 py-1 bg-green-900 text-green-300 rounded-full font-medium';
+        
+        isScanning = true;
+        requestAnimationFrame(tickScanner);
+      } catch (err) {
+        alert("Gagal mengakses kamera: Pastikan izin kamera diaktifkan di browser Anda.");
+      }
+    }
+
+    function stopCamera() {
+      if (videoStream) {
+        videoStream.getTracks().forEach(track => track.stop());
+        videoStream = null;
+      }
+      video.classList.add('hidden');
+      document.getElementById('cam-placeholder').classList.remove('hidden');
+      document.getElementById('scan-overlay').classList.add('hidden');
+      document.getElementById('btn-toggle-cam').textContent = 'Aktifkan Kamera';
+      document.getElementById('btn-toggle-cam').className = 'text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg font-medium transition-colors';
+      document.getElementById('scanner-status').textContent = 'Siap Memindai';
+      document.getElementById('scanner-status').className = 'text-xs px-3 py-1 bg-slate-800 text-slate-300 rounded-full font-medium';
+      isScanning = false;
+    }
+
+    function tickScanner() {
+      if (!isScanning) return;
+
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.height = video.videoHeight;
+        canvas.width = video.videoWidth;
+        canvasCtx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        const imageData = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+
+        if (code && !scanCooldown) {
+          scanCooldown = true;
+          processScannedToken(code.data);
+          setTimeout(() => { scanCooldown = false; }, 3000); // Jeda 3 detik antar scan
+        }
+      }
+      requestAnimationFrame(tickScanner);
+    }
+
+    function handleManualCheckIn() {
+      const val = document.getElementById('manual-token').value.trim();
+      if (!val) return;
+      processScannedToken(val);
+      document.getElementById('manual-token').value = '';
+    }
+
+    // ==========================================
+    // 3. PROSES KE BACKEND
+    // ==========================================
+
+    function processScannedToken(tokenText) {
+      document.getElementById('scanner-status').textContent = 'Memproses...';
+      
+      google.script.run
+        .withSuccessHandler(res => {
+          document.getElementById('scanner-status').textContent = isScanning ? 'Memindai...' : 'Siap Memindai';
+          showResultModal(res);
+        })
+        .withFailureHandler(err => {
+          document.getElementById('scanner-status').textContent = 'Siap Memindai';
+          showResultModal({ success: false, message: 'Kesalahan koneksi server.' });
+        })
+        .processCheckIn(tokenAdmin, tokenText);
+    }
+
+    function showResultModal(res) {
+      const card = document.getElementById('result-card');
+      const iconBg = document.getElementById('result-icon-bg');
+      const icon = document.getElementById('result-icon');
+      const title = document.getElementById('result-title');
+      const subtitle = document.getElementById('result-subtitle');
+      const details = document.getElementById('result-details');
+      
+      card.classList.remove('hidden');
+      details.innerHTML = '';
+
+      if (res.success) {
+        card.className = 'rounded-2xl p-6 border bg-green-950/40 border-green-500/50';
+        iconBg.className = 'w-12 h-12 rounded-full flex items-center justify-center text-2xl shrink-0 bg-green-500/20 text-green-400';
+        icon.className = 'ph ph-check-circle';
+        title.textContent = 'Check-In Berhasil!';
+        subtitle.textContent = 'Tiket valid dan belum pernah digunakan.';
+        
+        if (res.data) {
+          details.classList.remove('hidden');
+          for (let key in res.data) {
+            const div = document.createElement('div');
+            div.className = 'flex justify-between text-xs';
+            div.innerHTML = `<span class="text-slate-400">${key}:</span> <span class="font-medium text-white">${res.data[key]}</span>`;
+            details.appendChild(div);
+          }
+        }
+      } else if (res.isUsed) {
+        card.className = 'rounded-2xl p-6 border bg-orange-950/40 border-orange-500/50';
+        iconBg.className = 'w-12 h-12 rounded-full flex items-center justify-center text-2xl shrink-0 bg-orange-500/20 text-orange-400';
+        icon.className = 'ph ph-warning';
+        title.textContent = 'TIKET SUDAH DIGUNAKAN!';
+        subtitle.textContent = `Pernah check-in pada: ${res.waktu || 'Waktu sebelumnya'}`;
+      } else {
+        card.className = 'rounded-2xl p-6 border bg-red-950/40 border-red-500/50';
+        iconBg.className = 'w-12 h-12 rounded-full flex items-center justify-center text-2xl shrink-0 bg-red-500/20 text-red-400';
+        icon.className = 'ph ph-x-circle';
+        title.textContent = 'Tiket Tidak Valid';
+        subtitle.textContent = res.message || 'QR Code tidak dikenali oleh sistem.';
+      }
+    }
+
+    function resetScanner() {
+      document.getElementById('result-card').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>

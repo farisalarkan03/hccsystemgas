@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Happy Couple Class</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Load Phosphor Icons untuk Ikon yang modern -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    
+    /* Loader Spinner */
+    .loader {
+      border-top-color: #3b82f6;
+      -webkit-animation: spinner 1.5s linear infinite;
+      animation: spinner 1.5s linear infinite;
+    }
+    @keyframes spinner {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="text-gray-800 h-screen flex overflow-hidden">
+
+  <!-- LOGIN VIEW -->
+  <div id="view-login" class="fixed inset-0 bg-gray-50 flex items-center justify-center z-50">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border border-gray-100">
+      <div class="text-center mb-8">
+        <h1 class="text-2xl font-bold text-gray-900">Login Admin</h1>
+        <p class="text-sm text-gray-500 mt-2">Sistem Manajemen Happy Couple Class</p>
+      </div>
+      <form id="form-login" onsubmit="handleLogin(event)">
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <input type="email" id="login-email" required placeholder="admin@happycoupleclass.com" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <input type="password" id="login-password" required placeholder="••••••••" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors">
+          </div>
+          <button type="submit" id="btn-login" 
+                  class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2">
+            <span>Masuk</span>
+          </button>
+        </div>
+      </form>
+      <div class="mt-6 text-center text-xs text-gray-400">
+        <p>Gunakan admin@happycoupleclass.com / adminhcc123 untuk simulasi preview.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP LAYOUT (Hidden by default) -->
+  <div id="layout-app" class="flex w-full h-full hidden">
+    
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0">
+      <div class="p-6">
+        <h2 class="text-xl font-bold text-white tracking-tight">HCC Admin</h2>
+        <p class="text-xs text-slate-400 mt-1">Management System v1.0</p>
+      </div>
+      
+      <nav class="flex-1 px-4 space-y-2 mt-4">
+        <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left">
+          <i class="ph ph-squares-four text-xl"></i> Dashboard
+        </button>
+        <button onclick="navigate('events')" id="nav-events" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left">
+          <i class="ph ph-calendar-star text-xl"></i> Kelola Event
+        </button>
+        <button onclick="navigate('qrchecker')" id="nav-qrchecker" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left">
+          <i class="ph ph-qr-code text-xl"></i> QR Checker
+        </button>
+        <!-- Settings (Visual only) -->
+        <button class="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left opacity-50 cursor-not-allowed" title="Segera Hadir">
+          <i class="ph ph-gear text-xl"></i> Pengaturan
+        </button>
+      </nav>
+      
+      <div class="p-4 border-t border-slate-700">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold" id="user-avatar">A</div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-white truncate" id="user-name">Admin Name</p>
+            <p class="text-xs text-slate-400 truncate" id="user-role">Role</p>
+          </div>
+        </div>
+        <button onclick="handleLogout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-red-500 hover:text-white hover:border-red-500 transition-colors text-sm">
+          <i class="ph ph-sign-out"></i> Keluar
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col bg-gray-50 h-full overflow-hidden">
+      <!-- HEADER -->
+      <header class="bg-white border-b border-gray-200 px-8 py-4 flex justify-between items-center shrink-0">
+        <h2 class="text-xl font-semibold text-gray-800" id="header-title">Dashboard</h2>
+        <div class="flex items-center gap-4 text-gray-500">
+          <button class="hover:text-gray-800 transition-colors"><i class="ph ph-bell text-xl"></i></button>
+        </div>
+      </header>
+
+      <!-- SCROLLABLE CONTENT AREA -->
+      <div class="flex-1 overflow-auto p-8" id="content-area">
+        
+        <!-- VIEW: DASHBOARD -->
+        <div id="view-dashboard" class="view-section hidden space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-2xl">
+                <i class="ph ph-calendar-check"></i>
+              </div>
+              <div>
+                <p class="text-sm text-gray-500 font-medium">Event Aktif</p>
+                <p class="text-2xl font-bold text-gray-900">3</p>
+              </div>
+            </div>
+            <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-2xl">
+                <i class="ph ph-users"></i>
+              </div>
+              <div>
+                <p class="text-sm text-gray-500 font-medium">Total Pendaftar</p>
+                <p class="text-2xl font-bold text-gray-900">124</p>
+              </div>
+            </div>
+            <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-2xl">
+                <i class="ph ph-clock-countdown"></i>
+              </div>
+              <div>
+                <p class="text-sm text-gray-500 font-medium">Pending Verifikasi</p>
+                <p class="text-2xl font-bold text-gray-900">12</p>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <h3 class="text-lg font-semibold mb-4">Event Mendatang</h3>
+            <div class="text-center py-8 text-gray-500 text-sm">
+              <i class="ph ph-calendar-blank text-4xl mb-2 text-gray-300"></i>
+              <p>Navigasi ke menu 'Kelola Event' untuk melihat data lengkap.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: EVENTS LIST -->
+        <div id="view-events" class="view-section hidden">
+          <div class="flex justify-between items-center mb-6">
+            <div class="relative w-64">
+              <i class="ph ph-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-lg"></i>
+              <input type="text" placeholder="Cari event..." class="pl-10 pr-4 py-2 w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <button onclick="navigate('create-event')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2">
+              <i class="ph ph-plus-circle text-lg"></i> Buat Event Baru
+            </button>
+          </div>
+          
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                  <th class="px-6 py-4 font-medium">Nama Event</th>
+                  <th class="px-6 py-4 font-medium">Tanggal</th>
+                  <th class="px-6 py-4 font-medium">Status</th>
+                  <th class="px-6 py-4 font-medium">Dibuat</th>
+                  <th class="px-6 py-4 font-medium text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="events-table-body" class="divide-y divide-gray-100 text-sm">
+                <!-- Data will be populated via JS -->
+              </tbody>
+            </table>
+            
+            <div id="events-loading" class="hidden py-12 flex flex-col items-center justify-center text-gray-400">
+              <div class="w-8 h-8 border-4 border-gray-200 border-t-blue-500 rounded-full animate-spin mb-4"></div>
+              <p>Memuat data event...</p>
+            </div>
+            
+            <div id="events-empty" class="hidden py-12 flex flex-col items-center justify-center text-gray-400">
+              <i class="ph ph-folder-open text-4xl mb-2 text-gray-300"></i>
+              <p>Belum ada event yang dibuat.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: CREATE EVENT (Form Builder) -->
+        <div id="view-create-event" class="view-section hidden max-w-4xl mx-auto">
+          <button onclick="navigate('events')" class="text-gray-500 hover:text-gray-800 flex items-center gap-2 mb-6 transition-colors">
+            <i class="ph ph-arrow-left"></i> Kembali ke List Event
+          </button>
+          
+          <form id="form-create-event" onsubmit="handleCreateEvent(event)">
+            
+            <!-- Basic Info -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+              <h3 class="text-lg font-semibold mb-4 border-b pb-2">Informasi Dasar</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Nama Event *</label>
+                  <input type="text" id="ev-name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal & Waktu *</label>
+                  <input type="datetime-local" id="ev-date" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Lokasi *</label>
+                  <input type="text" id="ev-location" required placeholder="Zoom / Nama Gedung" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+              </div>
+            </div>
+
+            <!-- Ticket Variants -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+              <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h3 class="text-lg font-semibold">Varian Tiket</h3>
+                <button type="button" onclick="addTicketRow()" class="text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1">
+                  <i class="ph ph-plus"></i> Tambah Varian
+                </button>
+              </div>
+              <div id="ticket-container" class="space-y-3">
+                <!-- Dynamic ticket rows injected here -->
+              </div>
+            </div>
+
+            <!-- Custom Form Builder -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+              <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h3 class="text-lg font-semibold">Formulir Pendaftaran (Custom Fields)</h3>
+                <button type="button" onclick="addCustomFieldRow()" class="text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1">
+                  <i class="ph ph-plus"></i> Tambah Field
+                </button>
+              </div>
+              <p class="text-xs text-gray-500 mb-4">Tentukan data apa saja yang wajib diisi oleh pendaftar. Bukti Transfer sudah otomatis diwajibkan oleh sistem.</p>
+              
+              <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 mb-3 space-y-2">
+                 <div class="flex items-center gap-2 text-sm text-gray-500"><i class="ph ph-lock-key"></i> <span>Field Sistem (Wajib ada): Nama Lengkap Pendaftar, Email, Bukti Transfer</span></div>
+              </div>
+
+              <div id="fields-container" class="space-y-3">
+                <!-- Dynamic custom field rows injected here -->
+              </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pb-12">
+              <button type="button" onclick="navigate('events')" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium">Batal</button>
+              <button type="submit" id="btn-save-event" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center gap-2">
+                <i class="ph ph-floppy-disk"></i> Simpan Event
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- VIEW: EVENT DETAILS (Registrants & Validation) -->
+        <div id="view-event-detail" class="view-section hidden">
+          <button onclick="navigate('events')" class="text-gray-500 hover:text-gray-800 flex items-center gap-2 mb-4 transition-colors">
+            <i class="ph ph-arrow-left"></i> Kembali ke List Event
+          </button>
+          
+          <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-6 flex justify-between items-center">
+            <div>
+              <h2 class="text-2xl font-bold text-gray-900" id="det-event-name">Nama Event Loading...</h2>
+              <p class="text-gray-500 text-sm flex items-center gap-2 mt-1">
+                <i class="ph ph-calendar"></i> <span id="det-event-date">-</span>
+                <span class="mx-2">|</span>
+                <i class="ph ph-map-pin"></i> <span id="det-event-loc">-</span>
+              </p>
+            </div>
+            <div class="flex gap-2">
+               <button onclick="copyPublicLink()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                 <i class="ph ph-link"></i> Copy Link Pendaftaran
+               </button>
+            </div>
+          </div>
+
+          <!-- Tabs -->
+          <div class="border-b border-gray-200 mb-6">
+            <nav class="flex gap-6">
+              <button class="border-b-2 border-blue-600 text-blue-600 pb-3 text-sm font-medium px-2">Data Pendaftar</button>
+              <button class="border-b-2 border-transparent text-gray-500 hover:text-gray-700 pb-3 text-sm font-medium px-2 cursor-not-allowed" title="Segera hadir">Statistik</button>
+            </nav>
+          </div>
+
+          <!-- Pendaftar Table -->
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[800px]">
+                <thead>
+                  <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200" id="reg-table-head">
+                    <!-- Dynamic Headers -->
+                  </tr>
+                </thead>
+                <tbody id="reg-table-body" class="divide-y divide-gray-100 text-sm">
+                   <!-- Dynamic Data -->
+                </tbody>
+              </table>
+            </div>
+            <div id="reg-loading" class="hidden py-12 flex flex-col items-center justify-center text-gray-400">
+              <div class="w-8 h-8 border-4 border-gray-200 border-t-blue-500 rounded-full animate-spin mb-4"></div>
+              <p>Memuat data pendaftar...</p>
+            </div>
+            <div id="reg-empty" class="hidden py-12 flex flex-col items-center justify-center text-gray-400">
+              <i class="ph ph-users text-4xl mb-2 text-gray-300"></i>
+              <p>Belum ada pendaftar untuk event ini.</p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- VIEW: QR CHECKER MOCK -->
+        <div id="view-qrchecker" class="view-section hidden max-w-2xl mx-auto text-center py-12">
+            <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+                <i class="ph ph-qr-code text-6xl text-blue-500 mb-4 inline-block"></i>
+                <h2 class="text-2xl font-bold mb-2">QR Scanner Hari H</h2>
+                <p class="text-gray-500 mb-8">Modul terpisah untuk dipasang di Tablet/HP petugas resepsionis.</p>
+                <div class="bg-yellow-50 text-yellow-700 p-4 rounded-lg text-sm border border-yellow-200 text-left mb-6">
+                    <strong>Catatan:</strong> Halaman Scanner biasanya berdiri sendiri (standalone) agar kamera bisa diakses penuh dan ringan dimuat. Spesifikasi kamu menyarankan ini di URL route <code class="font-mono bg-yellow-100 px-1 rounded">?page=qrchecker</code>.
+                </div>
+                <button onclick="navigate('dashboard')" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition">Kembali ke Dashboard</button>
+            </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: IMAGE PREVIEW -->
+  <div id="modal-image" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-300">
+    <div class="bg-white p-2 rounded-xl max-w-3xl max-h-[90vh] flex flex-col relative">
+      <button onclick="closeImageModal()" class="absolute -top-4 -right-4 bg-red-500 text-white w-8 h-8 rounded-full flex items-center justify-center hover:bg-red-600 z-10"><i class="ph ph-x"></i></button>
+      <div class="overflow-auto rounded-lg">
+          <img id="modal-img-src" src="" alt="Bukti Transfer" class="max-w-full h-auto object-contain">
+      </div>
+      <div class="p-4 bg-gray-50 border-t mt-2 flex justify-between items-center rounded-b-lg">
+        <div>
+          <p class="font-medium text-sm" id="modal-reg-id">ID: -</p>
+          <p class="text-xs text-gray-500">Bukti Transfer</p>
+        </div>
+        <button id="btn-modal-verify" onclick="verifyCurrentModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
+          <i class="ph ph-check-circle"></i> Verifikasi Pembayaran
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // ==========================================
+    // 1. MOCK GOOGLE.SCRIPT.RUN (UNTUK PREVIEW)
+    // ==========================================
+    // Kode ini memungkinkan UI tetap bisa diklik dan berfungsi tanpa backend asli
+    if (typeof google === 'undefined') {
+      console.warn("GAS Environment not detected. Using Local Mocks for Preview.");
+      window.google = {
+        script: {
+          run: {
+            withSuccessHandler: function(callback) { this.successCb = callback; return this; },
+            withFailureHandler: function(callback) { this.failureCb = callback; return this; },
+            
+            loginAdmin: function(e, p) {
+              const self = this;
+              setTimeout(() => {
+                if (e === 'admin@happycoupleclass.com' && p === 'adminhcc123') {
+                  self.successCb({ success: true, token: 'mock-token-123', user: {nama: 'Super Admin', role: 'superadmin'} });
+                } else {
+                  self.successCb({ success: false, message: 'Email atau password salah.' });
+                }
+              }, 800);
+            },
+            
+            getEventsList: function(t) {
+              const self = this;
+              setTimeout(() => {
+                const mockEvents = [
+                  { EventID: 'EV-1', NamaEvent: 'Wedding Class Batch 5', Slug: 'wedding-class-batch-5', TanggalEvent: '2026-09-15T09:00:00Z', Status: 'Aktif', TanggalDibuat: '2026-08-01T10:00:00Z' },
+                  { EventID: 'EV-2', NamaEvent: 'Financial Planning for Couples', Slug: 'financial-planning', TanggalEvent: '2026-10-20T10:00:00Z', Status: 'Draft', TanggalDibuat: '2026-08-05T14:00:00Z' }
+                ];
+                self.successCb({ success: true, data: mockEvents });
+              }, 600);
+            },
+
+            createNewEvent: function(t, data) {
+               const self = this;
+               setTimeout(() => {
+                 self.successCb({ success: true, message: 'Event berhasil dibuat (MOCK)', link: 'https://script.google.com/macros/s/mock/exec?page=event&slug=' + data.namaEvent.toLowerCase().replace(/\s/g,'-') });
+               }, 1000);
+            },
+
+            getEventRegistrations: function(t, slug) {
+               const self = this;
+               setTimeout(() => {
+                 const headers = ['RegistrationID', 'Timestamp', 'TicketType', 'Nama Suami', 'Nama Istri', 'Email', 'No WA', 'BuktiTransferURL', 'StatusPembayaran'];
+                 const data = [
+                    ['REG-001', new Date(), 'Platinum', 'Budi', 'Siti', 'budi@mail.com', '081234', 'https://placehold.co/600x800/eeeeee/999999?text=Struk+Transfer+1', 'Pending'],
+                    ['REG-002', new Date(), 'Gold', 'Andi', 'Rina', 'andi@mail.com', '081235', 'https://placehold.co/600x800/eeeeee/999999?text=Struk+Transfer+2', 'Verified']
+                 ];
+                 self.successCb({ success: true, headers: headers, data: data });
+               }, 800);
+            },
+
+            verifyPaymentAndSendQR: function(t, slug, regId) {
+               const self = this;
+               setTimeout(() => {
+                 self.successCb({ success: true, message: 'Verifikasi berhasil dan Email terkirim. (MOCK)' });
+               }, 1500);
+            }
+          }
+        }
+      };
+    }
+
+    // ==========================================
+    // 2. STATE & UTILITIES
+    // ==========================================
+    let currentToken = localStorage.getItem('hcc_token');
+    let currentUser = JSON.parse(localStorage.getItem('hcc_user') || 'null');
+    let currentEventForDetail = '';
+    let currentLinkToCopy = '';
+    let selectedRegIdToVerify = '';
+
+    // Simple Toast Notification
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        success: 'bg-green-600',
+        error: 'bg-red-600',
+        info: 'bg-blue-600'
+      };
+      
+      toast.className = `${colors[type]} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 transform transition-all duration-300 translate-y-10 opacity-0 pointer-events-auto max-w-sm`;
+      
+      const icon = type === 'success' ? 'ph-check-circle' : (type === 'error' ? 'ph-warning-circle' : 'ph-info');
+      toast.innerHTML = `<i class="ph ${icon} text-xl"></i> <p class="text-sm font-medium">${message}</p>`;
+      
+      container.appendChild(toast);
+      
+      // Animate In
+      setTimeout(() => {
+        toast.classList.remove('translate-y-10', 'opacity-0');
+      }, 10);
+      
+      // Remove after 3 seconds
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Format Date string
+    function formatDate(dateStr) {
+      if(!dateStr) return '-';
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    // ==========================================
+    // 3. AUTHENTICATION LOGIC
+    // ==========================================
+    
+    function checkAuth() {
+      if (currentToken && currentUser) {
+        document.getElementById('view-login').classList.add('hidden');
+        document.getElementById('layout-app').classList.remove('hidden');
+        document.getElementById('user-name').textContent = currentUser.nama;
+        document.getElementById('user-role').textContent = currentUser.role === 'superadmin' ? 'Super Admin' : 'Admin';
+        document.getElementById('user-avatar').textContent = currentUser.nama.charAt(0).toUpperCase();
+        navigate('dashboard');
+      } else {
+        document.getElementById('view-login').classList.remove('hidden');
+        document.getElementById('layout-app').classList.add('hidden');
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value;
+      const pass = document.getElementById('login-password').value;
+      const btn = document.getElementById('btn-login');
+      
+      btn.disabled = true;
+      btn.innerHTML = `<i class="ph ph-spinner-gap animate-spin"></i> Memproses...`;
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.innerHTML = `<span>Masuk</span>`;
+          
+          if (res.success) {
+            currentToken = res.token;
+            currentUser = res.user;
+            localStorage.setItem('hcc_token', currentToken);
+            localStorage.setItem('hcc_user', JSON.stringify(currentUser));
+            showToast('Login berhasil', 'success');
+            checkAuth();
+          } else {
+            showToast(res.message, 'error');
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.innerHTML = `<span>Masuk</span>`;
+          showToast('Koneksi server gagal', 'error');
+        })
+        .loginAdmin(email, pass);
+    }
+
+    function handleLogout() {
+      localStorage.removeItem('hcc_token');
+      localStorage.removeItem('hcc_user');
+      currentToken = null;
+      currentUser = null;
+      checkAuth();
+    }
+
+    // ==========================================
+    // 4. ROUTER / NAVIGATION SISI CLIENT
+    // ==========================================
+    
+    const views = ['dashboard', 'events', 'create-event', 'event-detail', 'qrchecker'];
+    const viewTitles = {
+      'dashboard': 'Overview',
+      'events': 'Daftar Event',
+      'create-event': 'Buat Event Baru',
+      'event-detail': 'Detail Event',
+      'qrchecker': 'QR Scanner'
+    };
+
+    function navigate(targetView, params = null) {
+      // Hide all views
+      views.forEach(v => document.getElementById(`view-${v}`).classList.add('hidden'));
+      
+      // Update sidebar active states
+      document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.remove('bg-blue-600', 'text-white');
+        el.classList.add('text-slate-300');
+      });
+      
+      const navItem = document.getElementById(`nav-${targetView}`);
+      if(navItem) {
+        navItem.classList.add('bg-blue-600', 'text-white');
+        navItem.classList.remove('text-slate-300');
+      }
+
+      // Update Header
+      document.getElementById('header-title').textContent = viewTitles[targetView] || '';
+
+      // Show target view
+      document.getElementById(`view-${targetView}`).classList.remove('hidden');
+
+      // Trigger specific load logic
+      if (targetView === 'events') {
+        loadEvents();
+      } else if (targetView === 'create-event') {
+        initCreateEventForm();
+      } else if (targetView === 'event-detail' && params) {
+        loadEventDetails(params.slug, params.name);
+      }
+    }
+
+    // ==========================================
+    // 5. EVENT MANAGEMENT
+    // ==========================================
+
+    function loadEvents() {
+      const tbody = document.getElementById('events-table-body');
+      const loader = document.getElementById('events-loading');
+      const empty = document.getElementById('events-empty');
+      
+      tbody.innerHTML = '';
+      loader.classList.remove('hidden');
+      empty.classList.add('hidden');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          loader.classList.add('hidden');
+          if (res.success && res.data && res.data.length > 0) {
+            res.data.forEach(ev => {
+              const statusColors = {
+                'Aktif': 'bg-green-100 text-green-700',
+                'Draft': 'bg-gray-100 text-gray-700',
+                'Ditutup': 'bg-red-100 text-red-700'
+              };
+              const badgeClass = statusColors[ev.Status] || 'bg-gray-100 text-gray-700';
+              
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td class="px-6 py-4">
+                  <div class="font-medium text-gray-900">${ev.NamaEvent}</div>
+                  <div class="text-xs text-gray-500">/${ev.Slug}</div>
+                </td>
+                <td class="px-6 py-4">${formatDate(ev.TanggalEvent)}</td>
+                <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${badgeClass}">${ev.Status}</span></td>
+                <td class="px-6 py-4">${formatDate(ev.TanggalDibuat)}</td>
+                <td class="px-6 py-4 text-right">
+                  <button onclick="navigate('event-detail', {slug: '${ev.Slug}', name: '${ev.NamaEvent}'})" class="text-blue-600 hover:text-blue-800 font-medium text-sm flex items-center gap-1 justify-end w-full">
+                    Kelola Data <i class="ph ph-arrow-right"></i>
+                  </button>
+                </td>
+              `;
+              tbody.appendChild(tr);
+            });
+          } else {
+            empty.classList.remove('hidden');
+          }
+        })
+        .withFailureHandler(err => {
+          loader.classList.add('hidden');
+          showToast('Gagal memuat event', 'error');
+        })
+        .getEventsList(currentToken);
+    }
+
+    // ==========================================
+    // 6. FORM BUILDER (CREATE EVENT)
+    // ==========================================
+
+    function initCreateEventForm() {
+      document.getElementById('form-create-event').reset();
+      document.getElementById('ticket-container').innerHTML = '';
+      document.getElementById('fields-container').innerHTML = '';
+      
+      // Add default 1 ticket and 2 basic custom fields
+      addTicketRow('Reguler', 100000, 50);
+      addCustomFieldRow('Nama Lengkap', 'text', true);
+      addCustomFieldRow('Email', 'email', true);
+      addCustomFieldRow('No WhatsApp', 'text', true);
+    }
+
+    function addTicketRow(name = '', price = '', quota = '') {
+      const container = document.getElementById('ticket-container');
+      const id = Date.now();
+      const row = document.createElement('div');
+      row.className = 'flex gap-3 items-end ticket-row bg-gray-50 p-3 rounded-lg border border-gray-200';
+      row.id = `ticket-${id}`;
+      row.innerHTML = `
+        <div class="flex-1">
+          <label class="block text-xs font-medium text-gray-500 mb-1">Nama Tipe (Misal: Gold)</label>
+          <input type="text" required value="${name}" class="t-name w-full px-3 py-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 outline-none text-sm">
+        </div>
+        <div class="w-32">
+          <label class="block text-xs font-medium text-gray-500 mb-1">Harga (Rp)</label>
+          <input type="number" required value="${price}" class="t-price w-full px-3 py-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 outline-none text-sm">
+        </div>
+        <div class="w-24">
+          <label class="block text-xs font-medium text-gray-500 mb-1">Kuota</label>
+          <input type="number" required value="${quota}" class="t-quota w-full px-3 py-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 outline-none text-sm">
+        </div>
+        <button type="button" onclick="document.getElementById('ticket-${id}').remove()" class="text-red-500 hover:bg-red-50 p-2 rounded transition-colors mb-1">
+          <i class="ph ph-trash"></i>
+        </button>
+      `;
+      container.appendChild(row);
+    }
+
+    function addCustomFieldRow(label = '', type = 'text', required = false) {
+      const container = document.getElementById('fields-container');
+      const id = Date.now();
+      const row = document.createElement('div');
+      row.className = 'flex gap-3 items-end field-row bg-white p-3 rounded-lg border border-gray-200 shadow-sm';
+      row.id = `field-${id}`;
+      
+      const typeOptions = `
+        <option value="text" ${type==='text'?'selected':''}>Teks Pendek</option>
+        <option value="textarea" ${type==='textarea'?'selected':''}>Teks Panjang</option>
+        <option value="email" ${type==='email'?'selected':''}>Email</option>
+        <option value="number" ${type==='number'?'selected':''}>Angka</option>
+      `;
+
+      row.innerHTML = `
+        <div class="flex-1">
+          <label class="block text-xs font-medium text-gray-500 mb-1">Nama Kolom / Pertanyaan</label>
+          <input type="text" required value="${label}" class="f-label w-full px-3 py-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 outline-none text-sm">
+        </div>
+        <div class="w-40">
+          <label class="block text-xs font-medium text-gray-500 mb-1">Tipe Input</label>
+          <select class="f-type w-full px-3 py-2 border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 outline-none text-sm bg-white">
+            ${typeOptions}
+          </select>
+        </div>
+        <div class="w-24 flex items-center h-10 mb-1 gap-2">
+          <input type="checkbox" class="f-req w-4 h-4 text-blue-600 rounded border-gray-300" ${required?'checked':''}>
+          <label class="text-xs font-medium text-gray-700">Wajib</label>
+        </div>
+        <button type="button" onclick="document.getElementById('field-${id}').remove()" class="text-red-500 hover:bg-red-50 p-2 rounded transition-colors mb-1">
+          <i class="ph ph-trash"></i>
+        </button>
+      `;
+      container.appendChild(row);
+    }
+
+    function handleCreateEvent(e) {
+      e.preventDefault();
+      
+      const btn = document.getElementById('btn-save-event');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="ph ph-spinner-gap animate-spin"></i> Menyimpan...`;
+
+      // Gather Tickets
+      const tickets = [];
+      document.querySelectorAll('.ticket-row').forEach(row => {
+        tickets.push({
+          nama: row.querySelector('.t-name').value,
+          harga: parseInt(row.querySelector('.t-price').value),
+          kuota: parseInt(row.querySelector('.t-quota').value),
+          terjual: 0
+        });
+      });
+
+      // Gather Custom Fields
+      const fields = [];
+      document.querySelectorAll('.field-row').forEach(row => {
+        fields.push({
+          label: row.querySelector('.f-label').value,
+          type: row.querySelector('.f-type').value,
+          required: row.querySelector('.f-req').checked
+        });
+      });
+
+      const eventData = {
+        namaEvent: document.getElementById('ev-name').value,
+        tanggalEvent: document.getElementById('ev-date').value,
+        lokasi: document.getElementById('ev-location').value,
+        ticketTypes: tickets,
+        customFields: fields
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="ph ph-floppy-disk"></i> Simpan Event`;
+          
+          if (res.success) {
+            showToast('Event berhasil dibuat!', 'success');
+            navigate('events');
+          } else {
+            showToast(res.message, 'error');
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="ph ph-floppy-disk"></i> Simpan Event`;
+          showToast('Koneksi gagal', 'error');
+        })
+        .createNewEvent(currentToken, eventData);
+    }
+
+    // ==========================================
+    // 7. EVENT DETAILS & VERIFICATION LOGIC
+    // ==========================================
+
+    function loadEventDetails(slug, name) {
+      currentEventForDetail = slug;
+      document.getElementById('det-event-name').textContent = name;
+      
+      const thead = document.getElementById('reg-table-head');
+      const tbody = document.getElementById('reg-table-body');
+      const loader = document.getElementById('reg-loading');
+      const empty = document.getElementById('reg-empty');
+      
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+      loader.classList.remove('hidden');
+      empty.classList.add('hidden');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          loader.classList.add('hidden');
+          
+          if (res.success && res.headers) {
+             // Setup Headers (Filter out technical columns to make table clean)
+             const hiddenCols = ['Timestamp', 'DiverifikasiOleh', 'TanggalVerifikasi', 'QRToken', 'QRTerkirim', 'WaktuCheckIn'];
+             
+             res.headers.forEach(h => {
+               if (!hiddenCols.includes(h)) {
+                 const th = document.createElement('th');
+                 th.className = 'px-4 py-3 font-medium whitespace-nowrap';
+                 th.textContent = h;
+                 thead.appendChild(th);
+               }
+             });
+             // Add action column
+             const thAction = document.createElement('th');
+             thAction.className = 'px-4 py-3 font-medium text-right sticky right-0 bg-gray-50 shadow-[-10px_0_15px_-3px_rgba(0,0,0,0.05)]';
+             thAction.textContent = 'Aksi / Status';
+             thead.appendChild(thAction);
+
+             if (res.data && res.data.length > 0) {
+               res.data.forEach(rowArr => {
+                 const tr = document.createElement('tr');
+                 
+                 let regId = '';
+                 let statusPay = '';
+                 let buktiUrl = '';
+
+                 res.headers.forEach((h, idx) => {
+                   if (h === 'RegistrationID') regId = rowArr[idx];
+                   if (h === 'StatusPembayaran') statusPay = rowArr[idx];
+                   if (h === 'BuktiTransferURL') buktiUrl = rowArr[idx];
+                   
+                   if (!hiddenCols.includes(h)) {
+                     const td = document.createElement('td');
+                     td.className = 'px-4 py-3 whitespace-nowrap text-gray-700';
+                     
+                     // Format logic per column
+                     if (h === 'StatusPembayaran') {
+                       const cl = rowArr[idx] === 'Verified' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700';
+                       td.innerHTML = `<span class="px-2 py-1 rounded-full text-xs font-medium ${cl}">${rowArr[idx]}</span>`;
+                     } else if (h === 'BuktiTransferURL') {
+                       td.innerHTML = `<button onclick="viewImage('${rowArr[idx]}', '${regId}', '${statusPay}')" class="text-blue-600 hover:underline flex items-center gap-1"><i class="ph ph-image"></i> Lihat</button>`;
+                     } else if (h === 'StatusCheckIn') {
+                       const cl = rowArr[idx] === 'Y' ? 'text-green-600 font-bold' : 'text-gray-400';
+                       td.innerHTML = rowArr[idx] === 'Y' ? 'Hadir' : '-';
+                       td.className += ` ${cl}`;
+                     } else {
+                       td.textContent = rowArr[idx] || '-';
+                     }
+                     tr.appendChild(td);
+                   }
+                 });
+
+                 // Action Cell
+                 const tdAction = document.createElement('td');
+                 tdAction.className = 'px-4 py-3 text-right sticky right-0 bg-white shadow-[-10px_0_15px_-3px_rgba(0,0,0,0.02)]';
+                 if (statusPay === 'Pending') {
+                   tdAction.innerHTML = `<button onclick="verifySingle('${regId}')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded font-medium transition flex items-center gap-1 ml-auto"><i class="ph ph-check"></i> Verifikasi</button>`;
+                 } else {
+                   tdAction.innerHTML = `<span class="text-xs text-green-600 flex items-center gap-1 justify-end"><i class="ph ph-check-circle"></i> Selesai</span>`;
+                 }
+                 tr.appendChild(tdAction);
+
+                 tbody.appendChild(tr);
+               });
+             } else {
+               empty.classList.remove('hidden');
+             }
+          }
+        })
+        .withFailureHandler(err => {
+          loader.classList.add('hidden');
+          showToast('Gagal memuat data pendaftar', 'error');
+        })
+        .getEventRegistrations(currentToken, slug);
+    }
+
+    // Modal Image Logic
+    function viewImage(url, regId, status) {
+      if(!url) return;
+      document.getElementById('modal-img-src').src = url;
+      document.getElementById('modal-reg-id').textContent = 'ID: ' + regId;
+      selectedRegIdToVerify = regId;
+      
+      const btn = document.getElementById('btn-modal-verify');
+      if (status === 'Verified') {
+         btn.style.display = 'none';
+      } else {
+         btn.style.display = 'flex';
+      }
+
+      const modal = document.getElementById('modal-image');
+      modal.classList.remove('hidden');
+      setTimeout(() => modal.classList.remove('opacity-0'), 10);
+    }
+
+    function closeImageModal() {
+      const modal = document.getElementById('modal-image');
+      modal.classList.add('opacity-0');
+      setTimeout(() => modal.classList.add('hidden'), 300);
+    }
+
+    function verifyCurrentModal() {
+      verifySingle(selectedRegIdToVerify);
+      closeImageModal();
+    }
+
+    function verifySingle(regId) {
+      if(!confirm("Verifikasi pembayaran ini? Sistem akan mengirimkan E-Ticket (QR) ke email pendaftar secara otomatis.")) return;
+
+      showToast('Sedang memproses verifikasi dan email...', 'info');
+      
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res.success) {
+            showToast('Pembayaran diverifikasi. Email terkirim!', 'success');
+            // Reload table
+            loadEventDetails(currentEventForDetail, document.getElementById('det-event-name').textContent);
+          } else {
+            showToast(res.message, 'error');
+          }
+        })
+        .withFailureHandler(err => {
+          showToast('Gagal verifikasi', 'error');
+        })
+        .verifyPaymentAndSendQR(currentToken, currentEventForDetail, regId);
+    }
+
+    function copyPublicLink() {
+      // In production, this link is fetched from backend or constructed.
+      // Here we construct a mock link based on script runner URL.
+      const rawUrl = window.location.href.split('?')[0];
+      const link = `${rawUrl}?page=event&slug=${currentEventForDetail}`;
+      
+      try {
+        // Since iframe restricts clipboard sometimes, fallback to execCommand
+        const textArea = document.createElement("textarea");
+        textArea.value = link;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand("Copy");
+        textArea.remove();
+        showToast('Link Pendaftaran disalin ke clipboard!', 'success');
+      } catch (err) {
+        showToast('Gagal copy link', 'error');
+      }
+    }
+
+    // INITIALIZATION
+    window.onload = () => {
+      // Check auth on load
+      checkAuth();
+    };
+
+  </script>
+</body>
+</html>
